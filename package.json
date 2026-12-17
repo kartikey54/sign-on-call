@@ -1,0 +1,14 @@
+{
+  "name": "sign-on-call",
+  "version": "1.0.0",
+  "description": "On-call incidents in ASL: pages signed by an avatar, replies signed to the camera, live bridge captions and signing. Built on the Sign-Speak API.",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server/node.mjs",
+    "test": "node --test test/*.test.js",
+    "smoke": "node scripts/smoke.mjs",
+    "deploy": "wrangler deploy"
+  }
+}

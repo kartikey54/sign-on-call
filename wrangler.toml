@@ -1,0 +1,13 @@
+name = "sign-on-call"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "sign-on-call"
+database_id = "96050b86-6b60-45de-802d-9a5c61f801d7"

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign On-Call · On-call incidents in ASL</title>
+<meta name="description" content="Deaf engineers take pages, join incident bridges and hand off shifts in ASL. Built on the Sign-Speak API.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+<link rel="icon" href="/favicon.svg">
+</head>
+<body>
+<header class="bar"><a class="brand" href="/"><span class="mark" aria-hidden="true">✋</span>Sign On-Call</a></header>
+<main class="hero">
+  <h1>The 3 AM page, in ASL.</h1>
+  <p class="lead">Interpreters are booked days ahead. Outages are not. Sign On-Call lets a Deaf engineer take a page, follow the voice bridge and answer the team in ASL, right away, with a written record of everything.</p>
+  <div class="cards">
+    <div class="panel"><h3>Pages, signed first</h3><p>Alerts become plain English, then an avatar signs them. No fingerspelling "chk-svc" at 3 AM.</p></div>
+    <div class="panel"><h3>Sign back, hands-free</h3><p>Sign to your camera. IRIS 5 reads it as you go. You check the text, then it posts and is spoken to the team.</p></div>
+    <div class="panel"><h3>Follow the bridge</h3><p>What teammates say or type shows as captions and is signed by a live avatar. Handoffs come in ASL too.</p></div>
+  </div>
+  <div class="start">
+    <button class="btn primary" id="startBtn">Start a demo incident</button>
+    <span class="note" id="startNote">Creates a private room with a sample on-call setup.</span>
+  </div>
+  <div class="links" id="links">
+    <p><strong>Room ready.</strong> Open both views, side by side or on two devices:</p>
+    <a class="btn primary" id="consoleLink">On-call engineer (Deaf, signs)</a>
+    <a class="btn" id="teamLink" target="_blank" rel="noopener">Teammate (hearing, speaks or types)</a>
+    <a class="btn ghost" id="splitLink">Both side by side</a>
+    <p class="note">No camera, or you don't sign? Pick a sample clip as the camera on the console. Samples are labelled on screen.</p>
+  </div>
+  <div class="panel" style="margin-top:32px">
+    <h2>What it is not</h2>
+    <p style="margin:0">It does not replace a qualified interpreter. It covers the urgent minutes when none can be booked, and it keeps a written record. The Deaf engineer sees and can fix every recognized sentence before the team gets it.</p>
+  </div>
+</main>
+<footer>
+  Built on the <a href="https://docs.sign-speak.com">Sign-Speak API</a>: IRIS 5 sign recognition (live and clips), signing avatar (live and video), speech to text, text to speech and feedback.
+  Sample human signer: USDA Food Safety and Inspection Service ASL video, public domain, via Wikimedia Commons.
+</footer>
+<script type="module">
+  import { api } from '/js/common.js';
+  const btn = document.getElementById('startBtn');
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try {
+      const r = await api('/api/rooms', { json: { title: 'Checkout is down' } });
+      document.getElementById('consoleLink').href = `/console.html?room=${r.id}`;
+      document.getElementById('teamLink').href = `/team.html?room=${r.id}`;
+      document.getElementById('splitLink').href = `/split.html?room=${r.id}`;
+      document.getElementById('links').classList.add('on');
+      document.getElementById('startNote').textContent = `Room ${r.id}`;
+    } catch (e) { document.getElementById('startNote').textContent = e.message; btn.disabled = false; }
+  };
+</script>
+</body>
+</html>

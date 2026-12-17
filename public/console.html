@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>On-call console · Sign On-Call</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+<link rel="icon" href="/favicon.svg">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="/"><span class="mark" aria-hidden="true">✋</span>Sign On-Call</a>
+  <span class="room" id="roomTitle">Loading room…</span>
+  <span class="spacer"></span>
+  <span id="livePill" class="pill off" role="status" aria-live="polite">Bridge: not joined</span>
+  <a class="btn small ghost" id="teamLink" target="_blank" rel="noopener">Open teammate view</a>
+  <span class="textsize" role="group" aria-label="Text size">
+    <button class="btn small ghost" id="smaller" aria-label="Smaller text">A−</button>
+    <button class="btn small ghost" id="bigger" aria-label="Bigger text">A+</button>
+  </span>
+</header>
+
+<div class="alarm" id="alarm" role="alert">
+  <span aria-hidden="true">■</span><span id="alarmText">New page</span>
+  <span class="spacer" style="flex:1"></span>
+  <button class="btn" id="alarmAck">Acknowledge <span class="kbd">A</span></button>
+</div>
+
+<main class="grid">
+  <section class="col-a">
+    <div class="panel">
+      <h2>Pages <span class="spacer"></span><span id="pageCount"></span></h2>
+      <div id="pages"><p class="note" id="noPages">No pages yet. When monitoring sends an alert, the avatar signs it here first, with plain English under it.</p></div>
+      <div class="controls">
+        <label for="sampleAlert">Demo alert</label>
+        <select id="sampleAlert">
+          <option value="checkout">Checkout errors (urgent)</option>
+          <option value="db">Payments database CPU (warning)</option>
+          <option value="cert">Certificate expiring (warning)</option>
+          <option value="resolved">Checkout fixed (resolved)</option>
+        </select>
+        <button class="btn small" id="sendAlert">Send through webhook</button>
+      </div>
+      <p class="note">Real monitoring posts the same JSON (Alertmanager, PagerDuty Events v2 or plain) to <code id="hookUrl"></code>.</p>
+    </div>
+    <div class="panel">
+      <h2>Team words</h2>
+      <p class="note" style="margin-top:0">Names the avatar should sign as plain words instead of fingerspelling them. One per line: <code>name = plain words</code>.</p>
+      <textarea id="glossary" rows="4" style="width:100%;margin-top:8px" aria-label="Team words"></textarea>
+      <div class="controls"><button class="btn small" id="saveGlossary">Save team words</button></div>
+    </div>
+  </section>
+
+  <section class="col-b">
+    <div class="panel">
+      <h2>Incident bridge <span class="spacer"></span><span id="sadPill" class="pill off sq">Not signing</span></h2>
+      <div class="twoup">
+        <div>
+          <div class="video" id="avatarBox">
+            <video id="avatarVideo" autoplay playsinline muted aria-label="Avatar signing what teammates say"></video>
+            <span class="tag">Teammates, signed</span>
+            <div class="empty" id="avatarEmpty">Join the bridge. The avatar signs what teammates say or type, live.</div>
+          </div>
+          <div class="caption empty" id="caption" aria-live="polite">Teammates' words show here as captions too.</div>
+        </div>
+        <div>
+          <div class="video me" id="meBox">
+            <video id="meVideo" autoplay playsinline muted aria-label="Your camera"></video>
+            <span class="tag" id="meTag">You</span>
+            <div class="empty" id="meEmpty">Your camera shows here. Sign toward it; no buttons needed.</div>
+          </div>
+          <div class="signing" id="signing" aria-live="polite"><span class="tentative">Your signing appears here as text while you sign.</span></div>
+        </div>
+      </div>
+      <div id="reviews"></div>
+      <div class="controls">
+        <button class="btn primary" id="joinBtn">Join bridge</button>
+        <button class="btn" id="manualBtn" hidden>Start signing <span class="kbd">Space</span></button>
+        <label>Camera
+          <select id="camSel">
+            <option value="camera">My camera</option>
+            <option value="/samples/reply-1.mp4">Sample clip: reply 1 (avatar)</option>
+            <option value="/samples/reply-2.mp4">Sample clip: reply 2 (avatar)</option>
+            <option value="/samples/human-usda.mp4">Sample clip: human signer (USDA, public domain)</option>
+          </select>
+        </label>
+        <label>Bridge audio
+          <select id="audioSel">
+            <option value="off">Off</option>
+            <option value="mic">Microphone</option>
+            <option value="tab">A meeting tab (Zoom, Meet)</option>
+            <option value="/samples/teammate-voice.mp3">Sample: teammate voice</option>
+          </select>
+        </label>
+      </div>
+      <div class="controls">
+        <label><input type="checkbox" id="handsFree" checked> Hands-free (starts when I sign)</label>
+        <label>Model
+          <select id="modelSel">
+            <option value="iris.5.glance">IRIS 5 Glance (fast)</option>
+            <option value="iris.5.view">IRIS 5 View</option>
+            <option value="iris.5.gaze">IRIS 5 Gaze (most accurate)</option>
+          </select>
+        </label>
+        <label>Avatar
+          <select id="avatarSel">
+            <option value="v2-subject-2">Signer A</option>
+            <option value="v2-subject-1">Signer B</option>
+            <option value="v2-subject-3">Signer C</option>
+          </select>
+        </label>
+      </div>
+      <p class="sample-note" id="sampleNote" hidden></p>
+      <div class="say">
+        <label class="sr" for="typeBox">Type a message instead</label>
+        <input id="typeBox" type="text" placeholder="Or type a message to the team" autocomplete="off">
+        <button class="btn" id="typeSend">Post</button>
+      </div>
+      <div class="controls">
+        <button class="btn small" id="recBtn">Record an ASL clip</button>
+        <label class="btn small ghost" for="clipFile">Upload a clip</label>
+        <input type="file" id="clipFile" accept="video/*" class="sr">
+        <button class="btn small ghost" id="sampleClipBtn">Send the human sample clip</button>
+        <span class="note" id="clipStatus" role="status" aria-live="polite"></span>
+      </div>
+      <p class="note">Recognition is shown to you before anything is posted. Fix a word and the fix goes back to Sign-Speak as feedback, so it learns your signing.
+        <label><input type="checkbox" id="helpImprove" checked> Share fixes</label></p>
+    </div>
+  </section>
+
+  <section class="col-c">
+    <div class="panel">
+      <h2>Timeline <span class="spacer"></span><button class="btn small" id="handoffBtn">Shift handoff in ASL</button></h2>
+      <ul class="timeline" id="timeline" aria-live="polite"></ul>
+    </div>
+  </section>
+</main>
+<script type="module" src="/js/console.js"></script>
+</body>
+</html>

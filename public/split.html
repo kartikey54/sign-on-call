@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Both sides · Sign On-Call</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+  html, body { margin: 0; height: 100%; background: #16191D; font-family: system-ui, sans-serif; }
+  .wrap { display: grid; grid-template-columns: 2.1fr 1fr; gap: 6px; height: 100%; padding: 6px; box-sizing: border-box; }
+  .side { display: flex; flex-direction: column; min-height: 0; }
+  .side span { color: #F3EFE6; font-size: 13px; font-weight: 700; padding: 2px 6px 6px; letter-spacing: .04em; text-transform: uppercase; }
+  iframe { flex: 1; width: 100%; border: 0; border-radius: 8px; background: #F3EFE6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="side"><span>Deaf on-call engineer (signs)</span><iframe id="c" allow="camera; microphone; display-capture; autoplay; fullscreen"></iframe></div>
+  <div class="side"><span>Hearing teammate (speaks or types)</span><iframe id="t" allow="microphone; autoplay"></iframe></div>
+</div>
+<script>
+  const room = new URLSearchParams(location.search).get('room');
+  if (!room) location.href = '/';
+  document.getElementById('c').src = `/console.html?room=${encodeURIComponent(room)}`;
+  document.getElementById('t').src = `/team.html?room=${encodeURIComponent(room)}`;
+</script>
+</body>
+</html>

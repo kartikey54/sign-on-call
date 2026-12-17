@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teammate view · Sign On-Call</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+<link rel="icon" href="/favicon.svg">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="/"><span class="mark" aria-hidden="true">✋</span>Sign On-Call</a>
+  <span class="room" id="roomTitle">Loading room…</span>
+  <span class="spacer"></span>
+  <span class="pill off" id="voicePill">Voice off</span>
+</header>
+<main class="team">
+  <div class="panel">
+    <h2>You are on the bridge with a Deaf teammate</h2>
+    <p style="margin-top:0">They sign; you hear their words in a synthetic voice and read them here. You speak or type; they see it signed by an avatar and as captions. Keep sentences short. Say one thing at a time.</p>
+    <div class="controls">
+      <label>Your name <input type="text" id="name" value="Sam" size="10"></label>
+      <button class="btn primary" id="voiceBtn">Turn on voice</button>
+      <label>Voice <select id="voiceSel"><option value="default-female">Voice A</option><option value="default-male">Voice B</option></select></label>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>Say something to the team</h2>
+    <div class="big-input">
+      <label class="sr" for="msg">Message</label>
+      <input id="msg" type="text" placeholder="Type, or hold the button and speak" autocomplete="off">
+      <button class="btn primary" id="send">Send</button>
+      <button class="btn ptt" id="ptt" aria-pressed="false">Hold to talk</button>
+    </div>
+    <p class="note" id="pttStatus" role="status" aria-live="polite"></p>
+  </div>
+  <div class="panel">
+    <h2>Timeline</h2>
+    <ul class="timeline" id="timeline" aria-live="polite"></ul>
+  </div>
+</main>
+<script type="module" src="/js/team.js"></script>
+</body>
+</html>
