@@ -149,3 +149,16 @@ footer { max-width: 980px; margin: 0 auto; padding: 24px; color: var(--muted); f
 .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 10px; font-weight: 700; z-index: 50; display: none; max-width: 90vw; }
 .toast.on { display: block; }
 .textsize { display: inline-flex; gap: 4px; }
+
+/* Small screens: the pager is often a phone. */
+.grid > * { min-width: 0; }
+.brand { white-space: nowrap; }
+@media (max-width: 760px) {
+  .bar { flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
+  .bar .room { flex: 1; }
+  .bar #teamLink, .bar .textsize { display: none; }
+  .grid { padding: 10px; gap: 10px; }
+  .alarm { flex-wrap: wrap; }
+  .controls select { max-width: 100%; }
+  .page .when { display: none; }
+}
