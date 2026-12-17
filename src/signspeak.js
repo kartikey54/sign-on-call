@@ -56,6 +56,7 @@ export function client(key, { fetchImpl = fetch, base = API } = {}) {
       return call('POST', '/files', { body: fd });
     },
     file: (id) => call('GET', `/files/${encodeURIComponent(id)}`),
+    deleteFile: (id) => call('DELETE', `/files/${encodeURIComponent(id)}`),
     /** Text -> speech, MP3 (synchronous). */
     speech: ({ text, voice = 'default-female' }) =>
       call('POST', '/audio/speech', { json: { model: 'tts.1', input: text, voice }, raw: true }),

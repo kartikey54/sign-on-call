@@ -68,6 +68,9 @@ export function makeApp({ store: fixedStore, key, fetchImpl, limits = true } = {
     const ip = req.headers.get('CF-Connecting-IP') || req.headers.get('X-Forwarded-For') || 'local';
     const limit = async (name, n, windowSec = 3600) =>
       !limits || await store.hit(`${name}:${ip}`, windowSec, n);
+    // A daily ceiling across everyone, so the demo keeps working for judges
+    // even if one visitor (or a script) goes wild.
+    const daily = async (name, n) => !limits || await store.hit(`day:${name}`, 86400, n);
 
     // Same-origin writes only: stops other sites from spending our credits.
     if (req.method !== 'GET') {
@@ -132,7 +135,7 @@ export function makeApp({ store: fixedStore, key, fetchImpl, limits = true } = {
         }
 
         if (sub === '/alerts' && req.method === 'POST') {
-          if (!await limit('alerts', 60)) return bad('too many alerts, try later', 429);
+          if (!await limit('alerts', 30) || !await daily('alerts', 300)) return bad('too many alerts, try later', 429);
           const alerts = normaliseAlerts(await body(req)).slice(0, 5);
           if (!alerts.length) return bad('no alerts in body');
           const out = [];
@@ -154,9 +157,9 @@ export function makeApp({ store: fixedStore, key, fetchImpl, limits = true } = {
         }
 
         if (sub === '/handoff' && req.method === 'POST') {
-          if (!await limit('handoff', 20)) return bad('too many handoffs, try later', 429);
+          if (!await limit('handoff', 20) || !await daily('handoff', 150)) return bad('too many handoffs, try later', 429);
           const b = (await body(req)) || {};
-          const events = await store.listEvents(room.id, 0);
+          const events = await store.listEvents(room.id, 0, 2000);
           const text = handoffText(room, events.filter((e) => e.kind !== 'handoff'));
           const ev = await store.addEvent(room.id, { kind: 'handoff', author: 'Sign On-Call', role: 'system', text, plain: text, source: 'typed', meta: {} });
           const gen = await signVideo(ss, store, text, { avatar: b.avatar, color: b.color });
@@ -167,7 +170,7 @@ export function makeApp({ store: fixedStore, key, fetchImpl, limits = true } = {
       }
 
       if (p === '/api/sign' && req.method === 'POST') {
-        if (!await limit('sign', 60)) return bad('too many videos, try later', 429);
+        if (!await limit('sign', 60) || !await daily('sign', 400)) return bad('too many videos, try later', 429);
         const b = (await body(req)) || {};
         const text = clean(b.text, 1000);
         if (!text) return bad('text is required');
@@ -185,7 +188,7 @@ export function makeApp({ store: fixedStore, key, fetchImpl, limits = true } = {
       }
 
       if (p === '/api/files' && req.method === 'POST') {
-        if (!await limit('files', 20)) return bad('too many uploads, try later', 429);
+        if (!await limit('files', 20) || !await daily('files', 200)) return bad('too many uploads, try later', 429);
         const len = parseInt(req.headers.get('Content-Length') || '0', 10);
         if (len > MAX_UPLOAD) return bad('clip too large (60 MB max)', 413);
         const blob = await req.blob();
@@ -198,13 +201,18 @@ export function makeApp({ store: fixedStore, key, fetchImpl, limits = true } = {
         return json({ id: f.id, status: f.status }, 201);
       }
 
+      if ((m = p.match(/^\/api\/files\/(file_[a-z0-9]+)$/)) && req.method === 'DELETE') {
+        await ss.deleteFile(m[1]).catch(() => {});
+        return json({ ok: true });
+      }
+
       if ((m = p.match(/^\/api\/files\/(file_[a-z0-9]+)$/)) && req.method === 'GET') {
         const f = await ss.file(m[1]);
         return json({ id: f.id, status: f.status, error: f.error?.message || null, duration: f.duration_sec ?? null });
       }
 
       if (p === '/api/translate' && req.method === 'POST') {
-        if (!await limit('translate', 30)) return bad('too many translations, try later', 429);
+        if (!await limit('translate', 30) || !await daily('translate', 150)) return bad('too many translations, try later', 429);
         const b = (await body(req)) || {};
         if (!/^file_[a-z0-9]+$/.test(b.file_id || '')) return bad('file_id is required');
         let hint = clean(b.hint, 400);
@@ -228,7 +236,7 @@ export function makeApp({ store: fixedStore, key, fetchImpl, limits = true } = {
       }
 
       if (p === '/api/transcribe' && req.method === 'POST') {
-        if (!await limit('transcribe', 60)) return bad('too many transcriptions, try later', 429);
+        if (!await limit('transcribe', 60) || !await daily('transcribe', 400)) return bad('too many transcriptions, try later', 429);
         const b = (await body(req)) || {};
         if (!/^file_[a-z0-9]+$/.test(b.file_id || '')) return bad('file_id is required');
         let hint;
@@ -246,7 +254,7 @@ export function makeApp({ store: fixedStore, key, fetchImpl, limits = true } = {
       }
 
       if (p === '/api/speech' && req.method === 'POST') {
-        if (!await limit('speech', 200)) return bad('too much speech, try later', 429);
+        if (!await limit('speech', 200) || !await daily('speech', 1500)) return bad('too much speech, try later', 429);
         const b = (await body(req)) || {};
         const text = clean(b.text, 1000);
         if (!text) return bad('text is required');
@@ -264,7 +272,7 @@ export function makeApp({ store: fixedStore, key, fetchImpl, limits = true } = {
       }
 
       if (p === '/api/realtime' && req.method === 'POST') {
-        if (!await limit('realtime', 20)) return bad('too many live sessions this hour, try later', 429);
+        if (!await limit('realtime', 20) || !await daily('realtime', 200)) return bad('too many live sessions this hour, try later', 429);
         const b = (await body(req)) || {};
         const { session, beta } = consoleSession({ avatar: b.avatar, color: b.color, model: b.model, handsFree: b.handsFree !== false });
         const s = await ss.clientSecret({ session, beta });

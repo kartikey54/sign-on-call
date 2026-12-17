@@ -6,7 +6,7 @@ const room = roomFromUrl();
 // Timestamps of key moments, read by scripts/record-demo.mjs to line up audio.
 const mark = (k) => (window.__marks ||= []).push({ k, t: Date.now() });
 if (!room) location.href = '/';
-const S = settings({ name: 'Alex', avatar: 'v2-subject-2', model: 'iris.5.glance', speed: 1, text: 18, handsFree: true, helpImprove: true });
+const S = settings({ name: 'Alex', avatar: 'v2-subject-2', model: 'iris.5.glance', speed: 1, text: 18, handsFree: true, helpImprove: false, pageFmt: 'both' });
 const BG = '#F3EFE6';
 
 // ---------- sample alerts (sent through the real webhook endpoint) ----------
@@ -33,6 +33,8 @@ $('#handsFree').onchange = (e) => { S.handsFree = e.target.checked; if (live.sta
 $('#modelSel').onchange = (e) => { S.model = e.target.value; if (live.state !== 'off') toast('Leave and rejoin the bridge to change the model.'); };
 $('#avatarSel').onchange = (e) => { S.avatar = e.target.value; };
 $('#helpImprove').onchange = (e) => { S.helpImprove = e.target.checked; };
+$('#pageFmt').value = S.pageFmt;
+$('#pageFmt').onchange = (e) => { S.pageFmt = e.target.value; toast(S.pageFmt === 'english' ? 'New pages show English first; tap Watch in ASL for the video.' : 'New pages show the ASL video first.'); };
 
 let roomInfo = null;
 api(`/api/rooms/${room}`).then((r) => {
@@ -76,7 +78,7 @@ async function getCamera() {
     $('#meTag').textContent = 'Sample clip as camera';
     $('#sampleNote').hidden = false;
     $('#sampleNote').textContent = v.includes('human')
-      ? 'Camera input is a public-domain USDA ASL video (real Deaf signer, food-safety topic), not a live person.'
+      ? 'Camera input is a public-domain USDA ASL video (a human signer, food-safety topic), not a live person.'
       : 'Camera input is a Sign-Speak avatar clip of the reply, not a live person. Pick "My camera" to sign yourself.';
     camSample.el.onended = () => {
       $('#meTag').textContent = 'Sample clip ended';
@@ -253,17 +255,22 @@ function addReview({ text, segments = [], confidence = null, source, captions = 
     if (ev.key === 'Escape') { ev.preventDefault(); drop(); }
   });
   $('#reviews').prepend(box);
-  ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  // Don't steal focus from someone typing; otherwise jump to the review.
+  const busy = ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName) && document.activeElement !== document.body;
+  if (!busy) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+  else toast('Your signing is ready to check, above.');
 }
 
 async function sendFeedback(segments, correction) {
-  // A correction covers the whole utterance, so attach it to the first
-  // segment and mark the rest as part of it.
+  // "correction" is what one segment should have said. With one segment we
+  // can say that exactly; with several we rate them and put the full fixed
+  // sentence in a comment instead of guessing which part was wrong.
   const ids = segments.map((s) => s.id).filter((x) => /^seg_/.test(x || ''));
-  for (let i = 0; i < ids.length; i++) {
-    const json = correction
-      ? { segment_id: ids[i], rating: 'bad', ...(i === 0 ? { correction } : { comment: 'Part of an utterance corrected on its first segment.' }) }
-      : { segment_id: ids[i], rating: 'good' };
+  for (const id of ids) {
+    let json;
+    if (!correction) json = { segment_id: id, rating: 'good' };
+    else if (ids.length === 1) json = { segment_id: id, rating: 'bad', correction };
+    else json = { segment_id: id, rating: 'bad', comment: `The signer fixed the whole utterance to: ${correction}`.slice(0, 300) };
     api('/api/feedback', { json }).catch(() => {});
   }
 }
@@ -311,6 +318,7 @@ async function translateClip(blob, label = 'Your clip') {
     const r = await waitFor(`/api/translate/${t.id}`, { every: 2000 });
     if (r.status !== 'completed') throw new Error(r.error || 'translation failed');
     st.textContent = `${label}: done.`;
+    api(`/api/files/${fileId}`, { method: 'DELETE' }).catch(() => {}); // don't keep people's video
     addReview({ text: r.text, segments: r.segments, source: 'asl-video', captions: r.captions });
   } catch (e) { st.textContent = `${label}: ${e.message}`; }
 }
@@ -370,7 +378,11 @@ function renderPage(e, history = false) {
   const vidBox = card.querySelector('.vid');
   let video = null;
   const fresh = !history;
-  if (e.meta?.gen) attachVideo(vidBox, e.meta.gen, { autoplay: fresh }).then((v) => { video = v; });
+  if (e.meta?.gen && S.pageFmt === 'english') {
+    const b = document.createElement('button'); b.className = 'btn small ghost'; b.textContent = 'Watch in ASL';
+    b.onclick = () => attachVideo(vidBox, e.meta.gen, { autoplay: true }).then((v) => { video = v; });
+    vidBox.appendChild(b);
+  } else if (e.meta?.gen) attachVideo(vidBox, e.meta.gen, { autoplay: fresh }).then((v) => { video = v; });
   else vidBox.innerHTML = `<p class="note">${e.meta?.genError ? `Avatar unavailable: ${esc(e.meta.genError)}` : 'No video.'}</p>`;
   card.querySelectorAll('[data-speed]').forEach((b) => b.onclick = () => {
     S.speed = parseFloat(b.dataset.speed);
@@ -460,3 +472,18 @@ if ('Notification' in window && Notification.permission === 'default') {
   document.addEventListener('click', () => Notification.requestPermission().catch(() => {}), { once: true });
 }
 window.addEventListener('pagehide', () => { live.stop(); });
+
+// Live sessions hold one of the account's few slots. Hang up a bridge that is
+// hidden or idle so the next person is not stuck in the waiting room.
+let lastActivity = Date.now(); let hiddenSince = null;
+const touch = () => { lastActivity = Date.now(); };
+['keydown', 'pointerdown'].forEach((ev) => document.addEventListener(ev, touch));
+const origOnEvent = live.onEvent;
+live.onEvent = (e) => { if (/^(slr|asr|slg|sign_activity)/.test(e.type)) touch(); origOnEvent(e); };
+document.addEventListener('visibilitychange', () => { hiddenSince = document.hidden ? Date.now() : null; });
+setInterval(() => {
+  if (!['live', 'waiting'].includes(live.state)) return;
+  const idle = Date.now() - lastActivity > 10 * 60000;
+  const hidden = hiddenSince && Date.now() - hiddenSince > 5 * 60000;
+  if (idle || hidden) { live.stop(); stopCamera(); stopAudio(); toast('Left the bridge after a quiet spell. Join again any time.', 8000); }
+}, 30000);

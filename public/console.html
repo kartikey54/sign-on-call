@@ -31,7 +31,10 @@
 <main class="grid">
   <section class="col-a">
     <div class="panel">
-      <h2>Pages <span class="spacer"></span><span id="pageCount"></span></h2>
+      <h2>Pages <span class="spacer"></span>
+        <label class="sr" for="pageFmt">Show pages as</label>
+        <select id="pageFmt" style="font-size:.75rem;text-transform:none;letter-spacing:0"><option value="both">ASL video + English</option><option value="english">English only</option></select>
+        <span id="pageCount"></span></h2>
       <div id="pages"><p class="note" id="noPages">No pages yet. When monitoring sends an alert, the avatar signs it here first, with plain English under it.</p></div>
       <div class="controls">
         <label for="sampleAlert">Demo alert</label>
@@ -125,8 +128,8 @@
         <button class="btn small ghost" id="sampleClipBtn">Send the human sample clip</button>
         <span class="note" id="clipStatus" role="status" aria-live="polite"></span>
       </div>
-      <p class="note">Recognition is shown to you before anything is posted. Fix a word and the fix goes back to Sign-Speak as feedback, so it learns your signing.
-        <label><input type="checkbox" id="helpImprove" checked> Share fixes</label></p>
+      <p class="note">Recognition is shown to you before anything is posted. If you choose, your fixes go back to Sign-Speak as feedback, so recognition improves. Recorded clips are deleted after translation.
+        <label><input type="checkbox" id="helpImprove"> Share my fixes with Sign-Speak</label></p>
     </div>
   </section>
 

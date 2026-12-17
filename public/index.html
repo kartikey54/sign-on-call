@@ -13,16 +13,21 @@
 <body>
 <header class="bar"><a class="brand" href="/"><span class="mark" aria-hidden="true">✋</span>Sign On-Call</a></header>
 <main class="hero">
-  <h1>The 3 AM page, in ASL.</h1>
-  <p class="lead">Interpreters are booked days ahead. Outages are not. Sign On-Call lets a Deaf engineer take a page, follow the voice bridge and answer the team in ASL, right away, with a written record of everything.</p>
+  <div class="intro">
+    <div>
+      <h1>The 3 AM page, in ASL.</h1>
+      <p class="lead">Interpreters are booked days ahead. Outages are not. Sign On-Call lets a Deaf engineer follow the voice bridge and answer the team in ASL, right away, with a written record of everything.</p>
+    </div>
+    <div class="video welcome"><video src="/samples/welcome.mp4" autoplay muted playsinline controls aria-label="Welcome, signed in ASL by an avatar"><track kind="captions" src="/samples/welcome.vtt" srclang="en" label="English" default></video><span class="tag">Welcome, in ASL</span></div>
+  </div>
   <div class="cards">
-    <div class="panel"><h3>Pages, signed first</h3><p>Alerts become plain English, then an avatar signs them. No fingerspelling "chk-svc" at 3 AM.</p></div>
+    <div class="panel"><h3>Follow the bridge</h3><p>What teammates say or type shows as captions and is signed by a live avatar. Share a meeting tab and it works with the call your team already uses.</p></div>
     <div class="panel"><h3>Sign back, hands-free</h3><p>Sign to your camera. IRIS 5 reads it as you go. You check the text, then it posts and is spoken to the team.</p></div>
-    <div class="panel"><h3>Follow the bridge</h3><p>What teammates say or type shows as captions and is signed by a live avatar. Handoffs come in ASL too.</p></div>
+    <div class="panel"><h3>Pages and handoffs in ASL</h3><p>Alerts become plain English, then an avatar can sign them. No fingerspelling "chk-svc" at 3 AM. Shift handoffs come signed too.</p></div>
   </div>
   <div class="start">
     <button class="btn primary" id="startBtn">Start a demo incident</button>
-    <span class="note" id="startNote">Creates a private room with a sample on-call setup.</span>
+    <span class="note" id="startNote">Creates an unlisted room with a sample on-call setup.</span>
   </div>
   <div class="links" id="links">
     <p><strong>Room ready.</strong> Open both views, side by side or on two devices:</p>
@@ -34,6 +39,7 @@
   <div class="panel" style="margin-top:32px">
     <h2>What it is not</h2>
     <p style="margin:0">It does not replace a qualified interpreter. It covers the urgent minutes when none can be booked, and it keeps a written record. The Deaf engineer sees and can fix every recognized sentence before the team gets it.</p>
+    <p style="margin:10px 0 0">It is a prototype and has not yet been tested with Deaf engineers on real on-call shifts. That is the next step, and feedback is welcome.</p>
   </div>
 </main>
 <footer>

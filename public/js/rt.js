@@ -43,20 +43,26 @@ export class LiveSession {
     };
     this.dc.onclose = () => { if (this.state === 'live') this.setState('ended', 'closed'); };
     pc.ontrack = (ev) => { if (ev.track.kind === 'video') this.onAvatar(new MediaStream([ev.track])); };
+    // 'disconnected' often recovers by itself; only 'failed' is final.
     pc.onconnectionstatechange = () => {
-      if (['failed', 'disconnected'].includes(pc.connectionState) && this.state !== 'ended') this.setState('error', 'connection lost');
+      if (pc.connectionState === 'failed' && this.state !== 'ended') this.setState('error', 'connection lost');
     };
+    // Trickle ICE as in the docs: candidates found after the offer go up with PATCH.
+    const pending = [];
+    pc.onicecandidate = ({ candidate }) => { pending.push(candidate); if (this.callUrl) this.trickle(pending); };
 
     this.audioTx = opts.audioTrack ? pc.addTransceiver(opts.audioTrack, { direction: 'sendrecv' }) : pc.addTransceiver('audio', { direction: 'sendrecv' });
     this.videoTx = pc.addTransceiver(opts.videoTrack || 'video', { direction: 'sendrecv' });
 
     await pc.setLocalDescription(await pc.createOffer());
-    // Skip trickle ICE: wait (briefly) for gathering, then send one offer.
+    // Give gathering a moment so most candidates ride in the offer; the rest trickle.
     await new Promise((resolve) => {
       if (pc.iceGatheringState === 'complete') return resolve();
-      const t = setTimeout(resolve, 2500);
+      const t = setTimeout(resolve, 1200);
       pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); resolve(); } });
     });
+    const sentInOffer = new Set((pc.localDescription.sdp.match(/a=candidate:[^\r\n]+/g) || []).map((c) => c.slice(2)));
+    for (let i = pending.length - 1; i >= 0; i--) if (pending[i] && sentInOffer.has(pending[i].candidate)) pending.splice(i, 1);
     const res = await fetch(`${BASE}/v1/realtime/calls`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${this.secret}`, 'Content-Type': 'application/sdp' },
@@ -69,8 +75,28 @@ export class LiveSession {
     }
     this.callUrl = new URL(res.headers.get('Location'), BASE).toString();
     await pc.setRemoteDescription({ type: 'answer', sdp: await res.text() });
+    this.trickle(pending);
     if (this.state === 'connecting') this.setState('waiting', null);
     if (!opts.audioTrack) this.whenLive(() => this.send({ type: 'asr.mute' }));
+  }
+
+  /** Send gathered candidates as an SDP fragment (RFC 8840), one m= section per mid. */
+  trickle(pending) {
+    if (!pending.length || !this.callUrl || !this.pc) return;
+    const byMid = new Map(); let done = false;
+    for (const c of pending.splice(0)) {
+      if (!c || !c.candidate) { done = true; continue; }
+      if (!byMid.has(c.sdpMid)) byMid.set(c.sdpMid, []);
+      byMid.get(c.sdpMid).push(`a=${c.candidate}`);
+    }
+    const lines = [];
+    for (const [mid, cands] of byMid) {
+      const kind = this.pc.getTransceivers().find((t) => t.mid === mid)?.receiver.track.kind ?? 'audio';
+      lines.push(`m=${kind} 9 UDP/TLS/RTP/SAVPF 0`, `a=mid:${mid}`, ...cands);
+    }
+    if (done) lines.push('a=end-of-candidates');
+    if (!lines.length) return;
+    fetch(this.callUrl, { method: 'PATCH', headers: { Authorization: `Bearer ${this.secret}`, 'Content-Type': 'application/trickle-ice-sdpfrag' }, body: lines.join('\r\n') + '\r\n' }).catch(() => {});
   }
 
   whenLive(fn) {

@@ -162,3 +162,7 @@ footer { max-width: 980px; margin: 0 auto; padding: 24px; color: var(--muted); f
   .controls select { max-width: 100%; }
   .page .when { display: none; }
 }
+
+.intro { display: grid; grid-template-columns: 1fr 340px; gap: 28px; align-items: center; }
+.video.welcome { aspect-ratio: auto; }
+@media (max-width: 820px) { .intro { grid-template-columns: 1fr; } }

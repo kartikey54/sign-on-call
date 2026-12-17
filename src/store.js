@@ -1,5 +1,8 @@
 // Incident rooms and their timelines. D1 on Cloudflare, memory under Node.
 
+// Sign-Speak keeps job results for 30 days; reuse an avatar video for 20.
+export const CACHE_MS = 20 * 24 * 3600 * 1000;
+
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS rooms (id TEXT PRIMARY KEY, title TEXT NOT NULL, glossary TEXT NOT NULL DEFAULT '{}', created INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS events (room TEXT NOT NULL, seq INTEGER NOT NULL, ts INTEGER NOT NULL, kind TEXT NOT NULL, author TEXT, role TEXT, text TEXT, plain TEXT, source TEXT, meta TEXT NOT NULL DEFAULT '{}', PRIMARY KEY (room, seq));
@@ -27,9 +30,9 @@ export class MemoryStore {
     if (e) e.meta = { ...e.meta, ...patch };
     return e ? { ...e.meta } : null;
   }
-  async listEvents(roomId, after = 0) { return (this.events.get(roomId) || []).filter((e) => e.seq > after).map((e) => ({ ...e, meta: { ...e.meta } })); }
-  async cacheGet(k) { return this.cache.get(k) ?? null; }
-  async cacheSet(k, v) { this.cache.set(k, v); }
+  async listEvents(roomId, after = 0, limit = 200) { return (this.events.get(roomId) || []).filter((e) => e.seq > after).slice(0, limit).map((e) => ({ ...e, meta: { ...e.meta } })); }
+  async cacheGet(k, maxAgeMs = CACHE_MS) { const c = this.cache.get(k); return c && Date.now() - c.ts < maxAgeMs ? c.v : null; }
+  async cacheSet(k, v) { this.cache.set(k, { v, ts: Date.now() }); }
   async hit(k, windowSec, limit, now = Date.now()) {
     const h = this.hits.get(k);
     if (!h || h.reset <= now) { this.hits.set(k, { n: 1, reset: now + windowSec * 1000 }); return true; }
@@ -71,11 +74,11 @@ export class D1Store {
     await this.db.prepare('UPDATE events SET meta = ? WHERE room = ? AND seq = ?').bind(JSON.stringify(meta), roomId, seq).run();
     return meta;
   }
-  async listEvents(roomId, after = 0) {
-    const { results } = await this.db.prepare('SELECT * FROM events WHERE room = ? AND seq > ? ORDER BY seq LIMIT 200').bind(roomId, after).all();
+  async listEvents(roomId, after = 0, limit = 200) {
+    const { results } = await this.db.prepare('SELECT * FROM events WHERE room = ? AND seq > ? ORDER BY seq LIMIT ?').bind(roomId, after, limit).all();
     return results.map(row);
   }
-  async cacheGet(k) { const r = await this.db.prepare('SELECT v FROM cache WHERE k = ?').bind(k).first(); return r ? r.v : null; }
+  async cacheGet(k, maxAgeMs = CACHE_MS) { const r = await this.db.prepare('SELECT v FROM cache WHERE k = ? AND ts > ?').bind(k, Date.now() - maxAgeMs).first(); return r ? r.v : null; }
   async cacheSet(k, v) { await this.db.prepare('INSERT OR REPLACE INTO cache (k, v, ts) VALUES (?, ?, ?)').bind(k, v, Date.now()).run(); }
   async hit(k, windowSec, limit, now = Date.now()) {
     const r = await this.db.prepare(

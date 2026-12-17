@@ -163,3 +163,27 @@ test('glossary can be edited', async () => {
   const again = await (await req(app, `/api/rooms/${room.id}`)).json();
   assert.deepEqual(again.glossary, { 'inv-svc': 'inventory' });
 });
+
+test('cached avatar videos expire before Sign-Speak drops them', async () => {
+  const s = new MemoryStore();
+  await s.cacheSet('k', 'v');
+  assert.equal(await s.cacheGet('k'), 'v');
+  s.cache.get('k').ts -= 21 * 24 * 3600 * 1000;
+  assert.equal(await s.cacheGet('k'), null);
+});
+
+test('daily ceiling applies across addresses', async () => {
+  const { app } = await setup();
+  let last;
+  for (let i = 0; i < 201; i++) {
+    last = await app(new Request(base + '/api/realtime', { method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': `10.0.${i >> 8}.${i & 255}` }, body: '{}' }), {});
+  }
+  assert.equal(last.status, 429);
+});
+
+test('uploaded clips can be deleted', async () => {
+  const { app, api } = await setup();
+  const r = await app(new Request(base + '/api/files/file_1abc', { method: 'DELETE' }), {});
+  assert.equal(r.status, 200);
+  assert.ok(api.calls.some((c) => c.method === 'DELETE' && c.path === '/v1/files/file_1abc'));
+});

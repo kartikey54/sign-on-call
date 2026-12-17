@@ -66,6 +66,7 @@ async function pttDown() {
         const r = await waitFor(`/api/transcribe/${t.id}`);
         if (r.status !== 'completed' || !r.text.trim()) throw new Error(r.error || 'nothing heard');
         $('#pttStatus').textContent = '';
+        api(`/api/files/${fileId}`, { method: 'DELETE' }).catch(() => {});
         await post(r.text.trim(), 'voice');
       } catch (e) { $('#pttStatus').textContent = e.message; }
     };
