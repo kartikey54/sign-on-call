@@ -4,6 +4,8 @@
 
 Try it: https://sign-on-call.sharmakartikey54.workers.dev
 
+Demo video (2:37, captions and ASL picture-in-picture): https://sign-on-call.sharmakartikey54.workers.dev/demo.html
+
 ![Both sides of an incident: the Deaf engineer's console (page signed by the avatar, live avatar signing a teammate's words, timeline) and the hearing teammate's view](docs/split-signing.png)
 
 ## The problem

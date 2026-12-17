@@ -54,12 +54,38 @@ async function signVideo(ss, store, text, opts = {}) {
   return g.id;
 }
 
+// Static assets ignore Range, and Safari will not play video without 206 responses.
+export async function rangedAsset(req, env) {
+  const res = await env.ASSETS.fetch(new Request(req.url, { method: 'GET' }));
+  const range = req.headers.get('range');
+  const m = range && /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+  if (!res.ok || !m) {
+    const h = new Headers(res.headers); h.set('accept-ranges', 'bytes');
+    return new Response(req.method === 'HEAD' ? null : res.body, { status: res.status, headers: h });
+  }
+  const buf = await res.arrayBuffer();
+  const size = buf.byteLength;
+  let start = m[1] === '' ? size - Number(m[2]) : Number(m[1]);
+  let end = m[1] === '' || m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1);
+  if (start < 0) start = 0;
+  if (start >= size || start > end) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${size}` } });
+  const h = new Headers(res.headers);
+  h.set('accept-ranges', 'bytes');
+  h.set('content-range', `bytes ${start}-${end}/${size}`);
+  h.set('content-length', String(end - start + 1));
+  return new Response(req.method === 'HEAD' ? null : buf.slice(start, end + 1), { status: 206, headers: h });
+}
+
 export function makeApp({ store: fixedStore, key, fetchImpl, limits = true } = {}) {
   let ready = null;
   return async function handle(req, env = {}) {
     const url = new URL(req.url);
     const p = url.pathname;
-    if (!p.startsWith('/api/')) return env.ASSETS ? env.ASSETS.fetch(req) : new Response('Not found', { status: 404 });
+    if (!p.startsWith('/api/')) {
+      if (!env.ASSETS) return new Response('Not found', { status: 404 });
+      if (/^\/(media|samples)\//.test(p)) return rangedAsset(req, env);
+      return env.ASSETS.fetch(req);
+    }
 
     const store = fixedStore || new D1Store(env.DB);
     if (!fixedStore && !ready) ready = store.init();
